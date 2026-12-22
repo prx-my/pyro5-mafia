@@ -205,15 +205,21 @@ class TestDaemon:
         with Pyro5.server.Daemon(port=0) as d:
             o1 = MyObj("object1")
             o2 = MyObj("object2")
-            d.register(MyObj)
-            d.register(o1)
-            d.register(o2)
-            with pytest.raises(DaemonError) as x:
-                d.register(o2)
-            assert str(x.value) == "object or class already has a Pyro id"
-            with pytest.raises(DaemonError) as x:
+            try:
                 d.register(MyObj)
-            assert str(x.value) == "object or class already has a Pyro id"
+                d.register(o1)
+                d.register(o2)
+                with pytest.raises(DaemonError) as x:
+                    d.register(o2)
+                assert str(x.value) == "object or class already has a Pyro id"
+                with pytest.raises(DaemonError) as x:
+                    d.register(MyObj)
+                assert str(x.value) == "object or class already has a Pyro id"
+            finally:
+                # registering the class sets attributes on the shared MyObj class; remove them
+                for attr in ("_pyroId", "_pyroDaemon", "_pyroInstancing"):
+                    if attr in MyObj.__dict__:
+                        delattr(MyObj, attr)
 
     def testRegisterTwiceForced(self):
         with Pyro5.server.Daemon(port=0) as d:
